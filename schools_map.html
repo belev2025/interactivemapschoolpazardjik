@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Интерактивна карта на училищата</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      display: flex;
+      height: 100vh;
+      background: #f4f6f9;
+      color: #1f2937;
+    }
+    #sidebar {
+      width: 375px;
+      min-width: 320px;
+      background: #ffffff;
+      border-right: 1px solid #e5e7eb;
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 2px 0 10px rgba(0,0,0,0.04);
+      z-index: 1000;
+    }
+    h1 { font-size: 18px; margin: 0 0 3px 0; color: #111827; }
+    h2 { font-size: 13.5px; margin: 0 0 6px 0; color: #111827; }
+    .subtitle { font-size: 12px; color: #6b7280; margin: 0; }
+    .filter-group { display: flex; flex-direction: column; gap: 4px; }
+    label { font-size: 12px; font-weight: 600; color: #374151; }
+    select, input[type="number"], input[type="text"] {
+      width: 100%;
+      padding: 7px 9px;
+      border: 1px solid #d1d5db;
+      border-radius: 7px;
+      font-size: 12.5px;
+      background: #fff;
+    }
+    .range-row { display: flex; gap: 6px; align-items: center; }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: #374151;
+      margin-top: 2px;
+      font-weight: 500;
+    }
+    .checkbox-row input { width: auto; }
+    .btn-row { display: flex; gap: 8px; }
+    button {
+      flex: 1;
+      padding: 8px 10px;
+      border: none;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #resetBtn { background: #e5e7eb; color: #1f2937; }
+    #resetBtn:hover { background: #d1d5db; }
+    #fitBtn { background: #2563eb; color: #fff; }
+    #fitBtn:hover { background: #1d4ed8; }
+    .btn-small {
+      padding: 6px 8px;
+      font-size: 12px;
+      background: #eef2ff;
+      color: #1d4ed8;
+      border: 1px solid #c7d2fe;
+    }
+    .btn-small:hover { background: #e0e7ff; }
+    .btn-danger {
+      flex: 0 0 auto;
+      width: 28px;
+      padding: 4px;
+      background: #fee2e2;
+      color: #b91c1c;
+      border-radius: 6px;
+      font-size: 12px;
+    }
+    .stats {
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .color-rules-box {
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 10px;
+      background: #fafafa;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .rule-row {
+      display: grid;
+      grid-template-columns: 36px 1fr 14px 1fr auto;
+      gap: 5px;
+      align-items: center;
+      background: #fff;
+      padding: 5px;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+    }
+    .rule-row input[type="color"] {
+      width: 36px;
+      height: 28px;
+      padding: 0;
+      border: 1px solid #d1d5db;
+      border-radius: 5px;
+      cursor: pointer;
+      background: none;
+    }
+    .rule-row input[type="number"] { padding: 5px 6px; font-size: 12px; }
+    .rule-sep { font-size: 12px; color: #6b7280; text-align: center; }
+    .null-color-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      padding-top: 4px;
+      border-top: 1px dashed #d1d5db;
+    }
+    .null-color-row input[type="color"] {
+      width: 36px;
+      height: 26px;
+      padding: 0;
+      border: 1px solid #d1d5db;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .legend { border-top: 1px solid #e5e7eb; padding-top: 10px; font-size: 12px; }
+    .legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+    .dot {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      box-shadow: 0 0 0 1px rgba(0,0,0,0.25);
+      flex-shrink: 0;
+    }
+    #map { flex: 1; height: 100%; }
+    .popup-title { font-weight: 700; font-size: 14px; margin-bottom: 6px; color: #111827; }
+    .popup-row { font-size: 12.5px; margin: 2px 0; }
+    .hint { font-size: 11px; color: #6b7280; line-height: 1.35; }
+    
+    .marker-label {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      color: #111827;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 5px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+      white-space: nowrap;
+    }
+    .marker-label::before { display: none; }
+    .red-pulse-icon {
+      background: transparent;
+      border: none;
+    }
+    .red-pulse-ring {
+      width: 28px;
+      height: 28px;
+      margin-left: -14px;
+      margin-top: -14px;
+      border-radius: 50%;
+      border: 2.5px solid #dc2626;
+      background: rgba(220, 38, 38, 0.25);
+      animation: redPulse 1.4s ease-out infinite;
+      pointer-events: none;
+    }
+    @keyframes redPulse {
+      0% { transform: scale(0.45); opacity: 0.95; }
+      70% { transform: scale(1.45); opacity: 0.15; }
+      100% { transform: scale(1.75); opacity: 0; }
+    }
+
+  </style>
+</head>
+<body>
+  <aside id="sidebar">
+    <div>
+      <h1>Карта на училищата</h1>
+      <p class="subtitle">Филтри и потребителски цветови правила за процент отсъстващи</p>
+    </div>
+    <div class="stats"><span>Показани обекти:</span><strong id="countLabel">0 / 0</strong></div>
+    <div class="filter-group">
+      <label for="searchInput">Търсене по име</label>
+      <input type="text" id="searchInput" placeholder="Напр. Спортно училище..." />
+    </div>
+    <div class="filter-group">
+      <label for="municipalityFilter">Община</label>
+      <select id="municipalityFilter"><option value="">Всички общини</option></select>
+    </div>
+    <div class="filter-group">
+      <label for="settlementFilter">Населено място</label>
+      <select id="settlementFilter"><option value="">Всички населени места</option></select>
+    </div>
+    <div class="filter-group">
+      <label>Процент отсъстващи (от – до)</label>
+      <div class="range-row">
+        <input type="number" id="minAbsence" step="any" placeholder="От (мин.)" />
+        <input type="number" id="maxAbsence" step="any" placeholder="До (макс.)" />
+      </div>
+      <label class="checkbox-row"><input type="checkbox" id="includeNull" checked />Показвай обекти без стойност (празно)</label>
+      <label class="checkbox-row"><input type="checkbox" id="showLabels" checked />Показвай имената под маркерите (при zoom ≥ 13)</label>
+      <label class="checkbox-row"><input type="checkbox" id="blinkRed" checked />Примигване на червените маркери</label>
+      <label class="checkbox-row"><input type="checkbox" id="showAbsenceInfo" checked disabled />Информация за отсъстващите (винаги включена)</label>
+    </div>
+    <div class="color-rules-box">
+      <div>
+        <h2>Цветови правила по процент</h2>
+        <div class="hint">Задайте интервали [от – до] и цвят. Правилата се прилагат отгоре надолу; оставете „до“ празно за „и нагоре“.</div>
+      </div>
+      <div id="rulesContainer"></div>
+      <div class="null-color-row"><span>Цвят при липса на данни:</span><input type="color" id="nullColorInput" value="#6b7280" /></div>
+      <div class="btn-row">
+        <button type="button" class="btn-small" id="addRuleBtn">+ Добави правило</button>
+        <button type="button" class="btn-small" id="defaultRulesBtn">По подразбиране</button>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button id="fitBtn" type="button">Центрирай картата</button>
+      <button id="resetBtn" type="button">Изчисти филтри</button>
+    </div>
+    <div class="legend"><div style="font-weight:600; margin-bottom:6px;">Активна легенда</div><div id="legendContainer"></div></div>
+  </aside>
+  <main id="map"></main>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script>
+    const XLSX_FILENAME = 'schools.xlsx';
+    let DATA = [];
+    function parseCoords(val) {
+      if (!val) return [null, null];
+      const m = String(val).match(/(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/);
+      if (!m) return [null, null];
+      return [parseFloat(m[1]), parseFloat(m[2])];
+    }
+    function parseAbsence(val) {
+      if (val === null || val === undefined || val === '') return null;
+      const num = parseFloat(String(val).replace('%', '').replace(',', '.').trim());
+      return Number.isNaN(num) ? null : num;
+    }
+    function rowsToData(rows) {
+      if (!Array.isArray(rows) || rows.length === 0) return [];
+      const firstRow = rows[0].map(c => String(c || '').trim().toLowerCase());
+      const hasHeader = firstRow.includes('име') || firstRow.includes('код') || firstRow.includes('координати');
+      const dataRows = hasHeader ? rows.slice(1) : rows;
+      const idx = {
+        code: hasHeader ? Math.max(0, firstRow.indexOf('код')) : 0,
+        name: hasHeader ? Math.max(1, firstRow.indexOf('име')) : 1,
+        municipality: hasHeader ? Math.max(2, firstRow.indexOf('община')) : 2,
+        settlement: hasHeader ? Math.max(3, firstRow.indexOf('нас. място')) : 3,
+        address: hasHeader ? Math.max(4, firstRow.indexOf('адрес')) : 4,
+        type: hasHeader ? Math.max(5, firstRow.indexOf('тип')) : 5,
+        coords: hasHeader ? Math.max(6, firstRow.indexOf('координати')) : 6,
+        absence: hasHeader ? Math.max(7, firstRow.indexOf('процент отсъстващи')) : 7,
+      };
+      return dataRows
+        .filter(r => Array.isArray(r) && r.some(v => v !== null && v !== undefined && String(v).trim() !== ''))
+        .map(r => {
+          const [lat, lon] = parseCoords(r[idx.coords]);
+          return {
+            code: r[idx.code] != null ? String(r[idx.code]).trim() : '',
+            name: r[idx.name] != null ? String(r[idx.name]).trim() : '',
+            municipality: r[idx.municipality] != null ? String(r[idx.municipality]).trim() : '',
+            settlement: r[idx.settlement] != null ? String(r[idx.settlement]).trim() : '',
+            address: r[idx.address] != null ? String(r[idx.address]).trim() : '',
+            type: r[idx.type] != null ? String(r[idx.type]).trim() : '',
+            lat,
+            lon,
+            absence: parseAbsence(r[idx.absence]),
+          };
+        })
+        .filter(d => d.name && d.lat !== null && d.lon !== null && !Number.isNaN(d.lat) && !Number.isNaN(d.lon));
+    }
+    const STORAGE_KEY = 'schools_map_color_rules_v1';
+    const DEFAULT_RULES = [
+      { min: 0,  max: 20,   color: '#16a34a' },
+      { min: 21, max: 40,   color: '#eab308' },
+      { min: 41, max: 60,   color: '#f97316' },
+      { min: 61, max: null, color: '#dc2626' }
+    ];
+    function loadRulesConfig() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { rules: DEFAULT_RULES.map(r => ({...r})), nullColor: '#6b7280' };
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.rules) || parsed.rules.length === 0) return { rules: DEFAULT_RULES.map(r => ({...r})), nullColor: '#6b7280' };
+        return { rules: parsed.rules, nullColor: parsed.nullColor || '#6b7280' };
+      } catch { return { rules: DEFAULT_RULES.map(r => ({...r})), nullColor: '#6b7280' }; }
+    }
+    let config = loadRulesConfig();
+    const map = L.map('map').setView([42.15, 24.35], 9);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+    const markersLayer = L.layerGroup().addTo(map);
+    let currentBounds = [];
+    function saveRulesConfig() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); } catch {} }
+    function getColor(absence) {
+      if (absence === null || absence === undefined || Number.isNaN(absence)) return config.nullColor;
+      for (const r of config.rules) {
+        const minOk = (r.min === null || r.min === undefined || Number.isNaN(r.min)) ? true : absence >= r.min;
+        const maxOk = (r.max === null || r.max === undefined || Number.isNaN(r.max)) ? true : absence <= r.max;
+        if (minOk && maxOk) return r.color || '#2563eb';
+      }
+      return config.nullColor;
+    }
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+    const muniSelect = document.getElementById('municipalityFilter');
+    const settSelect = document.getElementById('settlementFilter');
+    const searchInput = document.getElementById('searchInput');
+    const minInput = document.getElementById('minAbsence');
+    const maxInput = document.getElementById('maxAbsence');
+    const includeNullCheckbox = document.getElementById('includeNull');
+    const showLabelsCheckbox = document.getElementById('showLabels');
+    const blinkRedCheckbox = document.getElementById('blinkRed');
+    const showAbsenceInfoCheckbox = document.getElementById('showAbsenceInfo');
+    function isRedColor(hex) {
+      const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+      if (!m) return false;
+      const r = parseInt(m[1].slice(0, 2), 16);
+      const g = parseInt(m[1].slice(2, 4), 16);
+      const b = parseInt(m[1].slice(4, 6), 16);
+      return r >= 170 && g <= 90 && b <= 90;
+    }
+    const countLabel = document.getElementById('countLabel');
+    const rulesContainer = document.getElementById('rulesContainer');
+    const legendContainer = document.getElementById('legendContainer');
+    const nullColorInput = document.getElementById('nullColorInput');
+    function populateMunicipalities() {
+      const prev = muniSelect.value;
+      muniSelect.innerHTML = '<option value="">Всички общини</option>';
+      const municipalities = [...new Set(DATA.map(d => d.municipality).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'bg'));
+      municipalities.forEach(m => { const opt = document.createElement('option'); opt.value = m; opt.textContent = m; muniSelect.appendChild(opt); });
+      if (municipalities.includes(prev)) muniSelect.value = prev;
+    }
+    function populateSettlements() {
+      const selectedMuni = muniSelect.value, prev = settSelect.value;
+      const filtered = DATA.filter(d => !selectedMuni || d.municipality === selectedMuni);
+      const settlements = [...new Set(filtered.map(d => d.settlement).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'bg'));
+      settSelect.innerHTML = '<option value="">Всички населени места</option>';
+      settlements.forEach(s => { const opt = document.createElement('option'); opt.value = s; opt.textContent = s; settSelect.appendChild(opt); });
+      if (settlements.includes(prev)) settSelect.value = prev;
+    }
+    function renderRulesUI() {
+      nullColorInput.value = config.nullColor;
+      rulesContainer.innerHTML = '';
+      config.rules.forEach((rule, idx) => {
+        const row = document.createElement('div'); row.className = 'rule-row';
+        const colorInp = document.createElement('input'); colorInp.type = 'color'; colorInp.value = rule.color || '#2563eb';
+        colorInp.addEventListener('input', () => { config.rules[idx].color = colorInp.value; saveRulesConfig(); renderLegend(); renderMap(); });
+        const minInp = document.createElement('input'); minInp.type = 'number'; minInp.step = 'any'; minInp.placeholder = 'от';
+        minInp.value = (rule.min === null || rule.min === undefined) ? '' : rule.min;
+        minInp.addEventListener('input', () => { config.rules[idx].min = minInp.value === '' ? null : parseFloat(minInp.value); saveRulesConfig(); renderLegend(); renderMap(); });
+        const sep = document.createElement('span'); sep.className = 'rule-sep'; sep.textContent = '–';
+        const maxInp = document.createElement('input'); maxInp.type = 'number'; maxInp.step = 'any'; maxInp.placeholder = 'до (∞)';
+        maxInp.value = (rule.max === null || rule.max === undefined) ? '' : rule.max;
+        maxInp.addEventListener('input', () => { config.rules[idx].max = maxInp.value === '' ? null : parseFloat(maxInp.value); saveRulesConfig(); renderLegend(); renderMap(); });
+        const delBtn = document.createElement('button'); delBtn.type = 'button'; delBtn.className = 'btn-danger'; delBtn.textContent = '×';
+        delBtn.addEventListener('click', () => { if (config.rules.length <= 1) return; config.rules.splice(idx, 1); saveRulesConfig(); renderRulesUI(); renderLegend(); renderMap(); });
+        row.append(colorInp, minInp, sep, maxInp, delBtn);
+        rulesContainer.appendChild(row);
+      });
+    }
+    function renderLegend() {
+      legendContainer.innerHTML = '';
+      config.rules.forEach(r => {
+        const hasMin = r.min !== null && r.min !== undefined && !Number.isNaN(r.min);
+        const hasMax = r.max !== null && r.max !== undefined && !Number.isNaN(r.max);
+        let label = 'Всички стойности';
+        if (hasMin && hasMax) label = `${r.min}% – ${r.max}%`;
+        else if (hasMin && !hasMax) label = `≥ ${r.min}%`;
+        else if (!hasMin && hasMax) label = `≤ ${r.max}%`;
+        const item = document.createElement('div'); item.className = 'legend-item';
+        item.innerHTML = `<span class="dot" style="background:${escapeHtml(r.color)};"></span><span>${escapeHtml(label)}</span>`;
+        legendContainer.appendChild(item);
+      });
+      const nullItem = document.createElement('div'); nullItem.className = 'legend-item';
+      nullItem.innerHTML = `<span class="dot" style="background:${escapeHtml(config.nullColor)};"></span><span>Няма данни</span>`;
+      legendContainer.appendChild(nullItem);
+    }
+    function syncAbsenceVisibility() {
+      const rulesBox = document.querySelector('.color-rules-box');
+      const legendBox = document.querySelector('.legend');
+      const minMaxRow = document.querySelector('.range-row');
+      const includeNullRow = includeNullCheckbox ? includeNullCheckbox.closest('.checkbox-row') : null;
+      if (rulesBox) rulesBox.style.display = '';
+      if (legendBox) legendBox.style.display = '';
+      if (minMaxRow) minMaxRow.style.display = '';
+      if (includeNullRow) includeNullRow.style.display = '';
+    }
+    function renderMap() {
+      syncAbsenceVisibility();
+      markersLayer.clearLayers(); currentBounds = [];
+      const search = searchInput.value.trim().toLowerCase(), muni = muniSelect.value, sett = settSelect.value;
+      const minVal = minInput.value === '' ? null : parseFloat(minInput.value);
+      const maxVal = maxInput.value === '' ? null : parseFloat(maxInput.value);
+      const showAbsenceInfo = true;
+      const includeNull = includeNullCheckbox.checked;
+      const LABEL_MIN_ZOOM = 13;
+      const currentZoom = map.getZoom();
+      const showLabels = showLabelsCheckbox.checked && currentZoom >= LABEL_MIN_ZOOM;
+      const filtered = DATA.filter(d => {
+        if (search && !d.name.toLowerCase().includes(search)) return false;
+        if (muni && d.municipality !== muni) return false;
+        if (sett && d.settlement !== sett) return false;
+        if (showAbsenceInfo) {
+          if (d.absence === null || d.absence === undefined || Number.isNaN(d.absence)) return includeNull;
+          if (minVal !== null && !Number.isNaN(minVal) && d.absence < minVal) return false;
+          if (maxVal !== null && !Number.isNaN(maxVal) && d.absence > maxVal) return false;
+        }
+        return true;
+      });
+      const blinkRed = showAbsenceInfo && blinkRedCheckbox && blinkRedCheckbox.checked;
+      filtered.forEach(d => {
+        const color = showAbsenceInfo ? getColor(d.absence) : '#2563eb';
+        if (blinkRed && isRedColor(color)) {
+          const pulse = L.marker([d.lat, d.lon], {
+            interactive: false,
+            keyboard: false,
+            zIndexOffset: -100,
+            icon: L.divIcon({
+              className: 'red-pulse-icon',
+              html: `<div class="red-pulse-ring" style="border-color:${escapeHtml(color)};"></div>`,
+              iconSize: [0, 0]
+            })
+          });
+          pulse.addTo(markersLayer);
+        }
+        const marker = L.circleMarker([d.lat, d.lon], { radius: 8, fillColor: color, color: '#ffffff', weight: 2, opacity: 1, fillOpacity: 0.92 });
+        if (showLabels) {
+          marker.bindTooltip(escapeHtml(d.name), {
+            permanent: true,
+            direction: 'bottom',
+            offset: [0, 10],
+            className: 'marker-label'
+          });
+        } else {
+          marker.bindTooltip(escapeHtml(d.name), { direction: 'top' });
+        }
+        const absText = (d.absence === null || d.absence === undefined || Number.isNaN(d.absence)) ? 'Няма данни' : `${d.absence}%`;
+        marker.bindPopup(`
+          <div class="popup-title">${escapeHtml(d.name)}</div>
+          <div class="popup-row"><strong>Община:</strong> ${escapeHtml(d.municipality || '—')}</div>
+          <div class="popup-row"><strong>Нас. място:</strong> ${escapeHtml(d.settlement || '—')}</div>
+          <div class="popup-row"><strong>Адрес:</strong> ${escapeHtml(d.address || '—')}</div>
+          <div class="popup-row"><strong>Тип:</strong> ${escapeHtml(d.type || '—')}</div>
+          <div class="popup-row"><strong>Процент отсъстващи:</strong> ${escapeHtml(absText)}</div>
+          <div class="popup-row"><strong>Код:</strong> ${escapeHtml(d.code || '—')}</div>
+        `);
+        marker.addTo(markersLayer);
+        currentBounds.push([d.lat, d.lon]);
+      });
+      countLabel.textContent = `${filtered.length} / ${DATA.length}`;
+    }
+    function fitToMarkers() { if (currentBounds.length > 0) map.fitBounds(currentBounds, { padding: [30, 30], maxZoom: 14 }); }
+    nullColorInput.addEventListener('input', () => { config.nullColor = nullColorInput.value; saveRulesConfig(); renderLegend(); renderMap(); });
+    document.getElementById('addRuleBtn').addEventListener('click', () => {
+      const last = config.rules[config.rules.length - 1];
+      const nextMin = (last && last.max !== null && !Number.isNaN(last.max)) ? last.max + 0.01 : 0;
+      config.rules.push({ min: nextMin, max: null, color: '#2563eb' });
+      saveRulesConfig(); renderRulesUI(); renderLegend(); renderMap();
+    });
+    document.getElementById('defaultRulesBtn').addEventListener('click', () => {
+      config = { rules: DEFAULT_RULES.map(r => ({...r})), nullColor: '#6b7280' };
+      saveRulesConfig(); renderRulesUI(); renderLegend(); renderMap();
+    });
+    muniSelect.addEventListener('change', () => { populateSettlements(); renderMap(); });
+    settSelect.addEventListener('change', renderMap);
+    searchInput.addEventListener('input', renderMap);
+    minInput.addEventListener('input', renderMap);
+    maxInput.addEventListener('input', renderMap);
+    includeNullCheckbox.addEventListener('change', renderMap);
+    showLabelsCheckbox.addEventListener('change', renderMap);
+    blinkRedCheckbox.addEventListener('change', renderMap);
+    showAbsenceInfoCheckbox.addEventListener('change', renderMap);
+    document.getElementById('fitBtn').addEventListener('click', fitToMarkers);
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      searchInput.value = ''; muniSelect.value = ''; populateSettlements(); settSelect.value = '';
+      minInput.value = ''; maxInput.value = ''; includeNullCheckbox.checked = true; showLabelsCheckbox.checked = true; blinkRedCheckbox.checked = true; showAbsenceInfoCheckbox.checked = true;
+      renderMap(); fitToMarkers();
+    });
+    map.on('zoomend', () => {
+      if (showLabelsCheckbox.checked) renderMap();
+    });
+    renderRulesUI();
+    renderLegend();
+    async function loadExcelData() {
+      countLabel.textContent = 'Зареждане...';
+      try {
+        const res = await fetch(`./${XLSX_FILENAME}?v=${Date.now()}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array' });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+        DATA = rowsToData(rows);
+        populateMunicipalities();
+        populateSettlements();
+        renderMap();
+        fitToMarkers();
+      } catch (err) {
+        console.error(err);
+        countLabel.textContent = '0 / 0';
+        alert(`Не успях да заредя ${XLSX_FILENAME}. Уверете се, че файлът е до HTML страницата и отваряте картата през HTTP/HTTPS сървър (не директно от file://).`);
+      }
+    }
+    loadExcelData();
+  </script>
+</body>
+</html>
